@@ -164,7 +164,12 @@ if Path('evidence/local-delay.png').exists() and Path('evidence/local-alert.json
     section('PART III    /    LOCAL TEST','A measured delay')
     alert=next(x for x in json.loads(Path('evidence/local-alert.json').read_text()) if x['labels']['alertname']=='HighPageResponseTime')
     write('A local Docker test changed the delay file inside the running test container and restarted Gunicorn. Blackbox Exporter probed that container over HTTP. Prometheus reported HighPageResponseTime as '+alert['state']+' with a probe duration of %.2f seconds.' % float(alert['value']))
-    photo('local-delay.png','Figure 2. Local Grafana response time with a three-second delay. This test used a local receiver with email disabled.')
+    if Path('evidence/local-recovery.png').exists():
+        photo('local-recovery.png','Figure 2. Grafana Viewer capture of the local delay and recovery. The dashed line marks the one-second threshold.')
+        h('Observed timeline')
+        write('At 00:11 PKT the graph rose above three seconds and stayed above the threshold for over two minutes. The highest sample in this window was 3.72 seconds. After the file returned to zero, the last probe measured 152 ms. The Prometheus alerts API then returned an empty list.')
+    else:
+        photo('local-delay.png','Figure 2. Local Grafana response time with a three-second delay. This test used a local receiver with email disabled.')
     h('What remains to verify')
     write('The local test exercises HTTP measurement, rule evaluation and Grafana. The graded test must start with a GitHub push, deploy through Jenkins on EC2 and end with receipt of a Gmail notification.')
 required={'cluster':'Two Ready EC2 nodes, NodePorts and bound MySQL claim',
@@ -200,7 +205,8 @@ for name,files in [
  ('Generating and observing load',['tests/load.yaml','scripts/load-test.sh']),
  ('Prometheus scrape configuration',['monitoring/prometheus.yml']),
  ('Alert rules and mail delivery',['monitoring/alerts.yml','monitoring/alertmanager.yml']),
- ('Grafana provisioning',['monitoring/datasources.yml','monitoring/dashboards.yml','scripts/viewer.py']),
+ ('Grafana provisioning',['monitoring/datasources.yml','monitoring/dashboards.yml']),
+ ('Creating the Viewer account',['scripts/viewer.py']),
  ('Monitoring Docker commands',['scripts/monitor.sh']),
  ('Rule timing tests',['tests/alerts.test.yml']),
  ('Installing cluster services',['scripts/node.sh']),
