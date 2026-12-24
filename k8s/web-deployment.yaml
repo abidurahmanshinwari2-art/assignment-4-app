@@ -16,6 +16,7 @@ spec:
         app: web
     spec:
       automountServiceAccountToken: false
+      enableServiceLinks: false
       containers:
         - name: web
           image: docker.io/abidkhan2/assignment-4-app:v1

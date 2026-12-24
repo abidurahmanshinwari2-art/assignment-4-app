@@ -28,6 +28,7 @@ def connect():
                 database=os.environ.get("DB_NAME", "notes108"),
                 user=os.environ.get("DB_USER", "appuser"),
                 password=os.environ["DB_PASSWORD"],
+                use_pure=True,
                 connection_timeout=2,
             )
         except mysql.connector.Error as exc:
@@ -57,7 +58,7 @@ def student():
         return rows[0]
     return {
         "registration": REGISTRATION,
-        "full_name": "Abidurahman shinwari",
+        "full_name": "Abidurahman Shinwari",
         "title": TITLE,
     }
 
@@ -121,7 +122,7 @@ def home():
 def about():
     body = """
     <h2 id="about-heading">About this application</h2>
-    <p id="about-text">This Flask application stores notes in MySQL and is tested with headless Chrome.</p>
+    <p id="about-text">This Flask application stores notes in MySQL and supports live cluster monitoring.</p>
     """
     return page(body, "About " + TITLE)
 
