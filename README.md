@@ -6,7 +6,7 @@ A Flask and MySQL application for two Ubuntu EC2 machines. The root RESPONSE_DEL
 
 ## 1. Provision and deploy
 
-Use an existing t3.large or larger master with an Elastic IP and a t3.small worker in the same VPC. Use the same security group for both. Allow all traffic sourced from that group, including K3s and private Node Exporter traffic. Permit outbound HTTPS, DNS and TCP 587. Allow public TCP 30080, 9090 and 3000 as required for evaluation. Public rules on a shared group also affect a worker with a public IP. Give only the master a public interface if the worker has NAT. Restrict SSH to your own IP. Keep 30306, 9100, 9093, 9115 and 6443 private. Restrict Jenkins 8080 to GitHub webhook source ranges and administer via SSH tunnel. Check port conflicts and backups before using a machine that has existing workloads.
+Use an m7i-flex.large master (2 vCPUs, 8 GiB) or a t3.large or larger master with an Elastic IP and a t3.small worker in the same VPC. Use the same security group for both. Allow all traffic sourced from that group, including K3s and private Node Exporter traffic. Permit outbound HTTPS, DNS and TCP 587. Allow public TCP 30080, 9090 and 3000 as required for evaluation. Public rules on a shared group also affect a worker with a public IP. Give only the master a public interface if the worker has NAT. Restrict SSH to your own IP. Keep 30306, 9100, 9093, 9115 and 6443 private. Keep Jenkins 8080 private and administer via SSH tunnel. Nginx routes signed pushes through port 9090 and forwards all other paths to loopback Prometheus. Check port conflicts and backups before using a machine that has existing workloads.
 
 The commands below assume a fresh Ubuntu 24.04 deployment. Clone the public repository on both machines, then work from its root.
 
@@ -36,12 +36,14 @@ On Windows, scripts/Save-Secrets.ps1 reads two hidden prompts. Store the Gmail a
     mkdir -p .local && chmod 700 .local
     # After secure transfer
     chmod 600 .local/gmail
+    sudo apt-get install -y nginx
+    sudo bash scripts/setup-hook.sh
     sudo bash scripts/monitor.sh MASTER_PRIVATE_IP WORKER_PRIVATE_IP SENDER@gmail.com test
     sudo docker ps
     sudo kubectl get --raw /apis/metrics.k8s.io/v1beta1/nodes
     sudo bash scripts/load-test.sh | tee load.log
 
-The script replaces both sample private addresses, configures the sender, directs test mail to that sender, validates the rendered files, and starts four containers. It provisions the data source and dashboard and verifies a separate viewer login. Use sudo cat .local/viewer privately on the master for the evaluation password. Use SSH tunneling for admin access. Do not expose an administrator password through public HTTP. The default browser dashboard URL is http://ELASTIC_IP:3000/d/csc418-cluster/cluster-monitoring.
+For monitoring without email while setting up, select offline. This drops all notifications until you switch to test. Set up the Nginx proxy before visiting port 9090. The script replaces both sample private addresses, configures the sender, directs test mail to that sender, validates the rendered files, and starts four containers. It provisions the data source and dashboard and verifies a separate viewer login. Use sudo cat .local/viewer privately on the master for the evaluation password. Use SSH tunneling for admin access. Do not expose an administrator password through public HTTP. The default browser dashboard URL is http://ELASTIC_IP:3000/d/csc418-cluster/cluster-monitoring.
 
 Open Prometheus /targets and /rules. Verify four healthy targets, both probe_success values equal 1 and one active Alertmanager at /api/v1/alertmanagers. Watch CPU, response time, kubectl get hpa and kubectl get pods -o wide. The bounded load Job runs eight loops. The script normally stops it after four minutes and tracks recovery. Capture both directions and the same time window on Grafana. If HPA shows unknown CPU, verify kubectl top pods and wait for metrics before starting.
 
@@ -50,7 +52,7 @@ Open Prometheus /targets and /rules. Verify four healthy targets, both probe_suc
 1. On the master, run sudo bash scripts/jenkins-access.sh. Confirm Jenkins can run Docker and read deployment/web. Membership of the Docker group is privileged. Keep the job restricted to this trusted source and main branch.
 2. Use ssh -L 8080:localhost:8080 master, unlock Jenkins at http://localhost:8080 using the master's initialAdminPassword, install Pipeline, Git, GitHub and Credentials Binding plugins, and create an admin login. Add a username/password credential named dockerhub-a4 with the Docker Hub username and write token.
 3. Create a Pipeline job assignment-4-app, select Pipeline script and paste the reviewed Jenkinsfile. This keeps the execution script under Jenkins administrator control. Save and run once to register the repository and githubPush trigger. Confirm each stage succeeds.
-4. In GitHub Settings > Webhooks, add the reachable Jenkins /github-webhook/ endpoint with trailing slash, application/json, push events only. Prefer a TLS reverse proxy with a matching Jenkins webhook secret. If using port 8080, allow only current GitHub hook ranges. Check a delivery returns 2xx and starts the job. The job builds and pushes a commit-specific image and waits for the rolling update.
+4. In GitHub Settings > Webhooks, configure the proxy endpoint http://ELASTIC_IP:9090/github-webhook/ with trailing slash, application/json and push events only. Match the secret in /etc/a4/webhook on the master. The Python receiver verifies the GitHub signature and filters the repository and branch before forwarding to Jenkins. Use HTTPS for production. The administrator UI stays private. Check a delivery returns 2xx and starts the job. The job builds and pushes a commit-specific image and waits for the rolling update.
 5. While mail is still in test mode, change RESPONSE_DELAY on main to 3, commit and push. Record the push time. Confirm the dashboard reaches about 3 s and the HighPageResponseTime email arrives within 10 minutes. Allow two continuous minutes plus scrape, evaluation, grouping and SMTP time. Save screenshots. Push 0 immediately after evidence is collected and verify the recovery and resolved email. Never disable the webhook after this test.
 6. Invite the instructor via GitHub Settings > Collaborators using qasimalik@gmail.com. Verify the account before granting write access. Verify no alerts are firing, then repeat the monitor command with submit in place of test. That selects the instructor address and retains the data volumes. Confirm the Viewer login and all three public links from outside AWS. Keep the instances running throughout grading.
 
@@ -59,7 +61,7 @@ Open Prometheus /targets and /rules. Verify four healthy targets, both probe_suc
     python -m pip install -r web/requirements.txt pytest requests playwright pyyaml reportlab python-docx pypdf
     python -m pytest -q
     python tests/smoke.py http://ELASTIC_IP:30080
-    docker run --rm -v "$PWD/monitoring/alerts.yml:/config/alerts.yml:ro" -v "$PWD/tests/alerts.test.yml:/config/test.yml:ro" -w /config --entrypoint promtool prom/prometheus:v3.5.0 test rules test.yml
+    docker run --rm -v "$PWD/monitoring/alerts.yml:/config/alerts.yml:ro" -v "$PWD/tests/alerts.test.yml:/config/test.yml:ro" -w /config --entrypoint promtool prom/prometheus:v3.17.0 test rules test.yml
     python scripts/report.py
 
 Browser tests use installed Chrome. See evidence/README.md. Only report verified results. The PDF and DOCX generated locally are excluded from Git. Submit the report and complete the [Google form](https://forms.gle/S97Nvy2MQ3W25mrK9). Check the [response sheet](https://docs.google.com/spreadsheets/d/1xcp3BiMHipubkJnDSID8OHawkbJ7err7tGyGBUAG2xc/). Use a unique Viewer password because form responses may be visible to others.

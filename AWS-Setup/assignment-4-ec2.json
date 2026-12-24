@@ -1,0 +1,286 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "CSC418 Assignment 4 - two new Ubuntu EC2 hosts, a shared security group and a master Elastic IP. No changes to Assignment 3.",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id",
+      "Description": "Choose the VPC containing your public subnet."
+    },
+    "PublicSubnet": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "A public subnet in this VPC with a route to an internet gateway."
+    },
+    "KeyName": {
+      "Type": "AWS::EC2::KeyPair::KeyName",
+      "Description": "Select the key pair matching your existing local devops.pem."
+    },
+    "SshCidr": {
+      "Type": "String",
+      "Description": "Your public IPv4 with /32. Only this address may connect over SSH.",
+      "AllowedPattern": "(?:[0-9]{1,3}\\.){3}[0-9]{1,3}/32"
+    },
+    "UbuntuImage": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
+    },
+    "MasterType": {
+      "Type": "String",
+      "Default": "m7i-flex.large",
+      "AllowedValues": [
+        "m7i-flex.large",
+        "t3.large"
+      ],
+      "Description": "Both have 2 vCPUs and 8 GiB RAM. For a Free Plan, check eligibility and use m7i-flex.large. All usage consumes credits or incurs charges."
+    }
+  },
+  "Resources": {
+    "ClusterGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "VpcId"
+        },
+        "GroupDescription": "Assignment 4 cluster and evaluation endpoints",
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 22,
+            "ToPort": 22,
+            "CidrIp": {
+              "Ref": "SshCidr"
+            },
+            "Description": "SSH from workstation"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 30080,
+            "ToPort": 30080,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Web evaluation"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 9090,
+            "ToPort": 9090,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Prometheus evaluation"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 3000,
+            "ToPort": 3000,
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Grafana evaluation"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "assignment-4-cluster"
+          },
+          {
+            "Key": "Project",
+            "Value": "CSC418-A4"
+          }
+        ]
+      }
+    },
+    "InternalTraffic": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "GroupId": {
+          "Fn::GetAtt": [
+            "ClusterGroup",
+            "GroupId"
+          ]
+        },
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "ClusterGroup",
+            "GroupId"
+          ]
+        },
+        "IpProtocol": "-1",
+        "Description": "All traffic between the cluster nodes"
+      }
+    },
+    "Master": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "InstanceType": {
+          "Ref": "MasterType"
+        },
+        "ImageId": {
+          "Ref": "UbuntuImage"
+        },
+        "KeyName": {
+          "Ref": "KeyName"
+        },
+        "MetadataOptions": {
+          "HttpTokens": "required"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": false,
+            "DeleteOnTermination": true,
+            "SubnetId": {
+              "Ref": "PublicSubnet"
+            },
+            "GroupSet": [
+              {
+                "Fn::GetAtt": [
+                  "ClusterGroup",
+                  "GroupId"
+                ]
+              }
+            ]
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeType": "gp3",
+              "VolumeSize": 30,
+              "Encrypted": true,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "assignment-4-master"
+          },
+          {
+            "Key": "Project",
+            "Value": "CSC418-A4"
+          }
+        ]
+      }
+    },
+    "Worker": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "InstanceType": "t3.small",
+        "ImageId": {
+          "Ref": "UbuntuImage"
+        },
+        "KeyName": {
+          "Ref": "KeyName"
+        },
+        "MetadataOptions": {
+          "HttpTokens": "required"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": true,
+            "DeleteOnTermination": true,
+            "SubnetId": {
+              "Ref": "PublicSubnet"
+            },
+            "GroupSet": [
+              {
+                "Fn::GetAtt": [
+                  "ClusterGroup",
+                  "GroupId"
+                ]
+              }
+            ]
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeType": "gp3",
+              "VolumeSize": 20,
+              "Encrypted": true,
+              "DeleteOnTermination": true
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "assignment-4-worker"
+          },
+          {
+            "Key": "Project",
+            "Value": "CSC418-A4"
+          }
+        ]
+      }
+    },
+    "MasterAddress": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc",
+        "InstanceId": {
+          "Ref": "Master"
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "assignment-4-master-address"
+          },
+          {
+            "Key": "Project",
+            "Value": "CSC418-A4"
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "MasterPrivateIp": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Master",
+          "PrivateIp"
+        ]
+      }
+    },
+    "MasterInstanceId": {
+      "Value": {
+        "Ref": "Master"
+      }
+    },
+    "WorkerPrivateIp": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Worker",
+          "PrivateIp"
+        ]
+      }
+    },
+    "WorkerInstanceId": {
+      "Value": {
+        "Ref": "Worker"
+      }
+    },
+    "MasterElasticIp": {
+      "Value": {
+        "Ref": "MasterAddress"
+      }
+    },
+    "WorkerPublicIp": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Worker",
+          "PublicIp"
+        ]
+      }
+    },
+    "SecurityGroupId": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ClusterGroup",
+          "GroupId"
+        ]
+      }
+    }
+  }
+}

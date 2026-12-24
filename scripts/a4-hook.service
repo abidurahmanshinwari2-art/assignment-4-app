@@ -1,0 +1,17 @@
+[Unit]
+Description=Assignment 4 signed push webhook
+After=network.target jenkins.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=webhook:/etc/a4/webhook
+ExecStart=/usr/bin/python3 -B /usr/local/lib/a4-hook.py
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+server {
+    listen 9090;
+    server_name _;
+    client_max_body_size 4m;
+    location = /github-webhook/ {
+        limit_except POST { deny all; }
+        proxy_pass http://127.0.0.1:8765;
+    }
+    location / {
+        limit_except GET POST { deny all; }
+        proxy_set_header Host $http_host;
+        proxy_pass http://127.0.0.1:19090;
+    }
+}
