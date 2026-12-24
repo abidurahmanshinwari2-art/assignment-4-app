@@ -1,0 +1,23 @@
+* {box-sizing:border-box}
+body {margin:0 auto;max-width:900px;padding:5vh 24px;color:#183148;background:#f4f7fa;font:16px/1.6 system-ui,sans-serif}
+header,main {padding:clamp(18px,4vw,36px);border-radius:16px}
+header {background:#123754;color:white;border-top:6px solid #23b99b}
+h1,h2,h3,p {margin:0 0 .6rem}
+h1 {letter-spacing:-.04em}
+#student-name,#registration {display:inline-block;margin-right:1.4em}
+#db-source {color:#bed0df;font-size:.9em}
+nav {display:flex;gap:24px;margin-top:18px}
+nav a {color:#83f2dc}
+main {margin:18px 0;background:white;border:1px solid #d7e0e7}
+a {color:#046d5d;font-weight:650;text-underline-offset:4px}
+input,textarea,button {border:1px solid #afbfcb;border-radius:7px;font:inherit;padding:7px 12px}
+input,textarea {width:100%}
+button {cursor:pointer;background:#076959;border:none;color:white}
+#search-form {display:flex;align-items:center;gap:12px;margin-bottom:20px}
+#add-note {display:grid;gap:8px}
+#note-list {padding:0;list-style:none}
+.note {border-top:1px solid #c5d2dc;padding:20px 0;overflow-wrap:anywhere}
+.delete-note {background:#963a35;font-size:.83rem}
+footer {color:#587083;text-align:center}
+#flash {color:#076959}
+#validation-error {color:#963a35}

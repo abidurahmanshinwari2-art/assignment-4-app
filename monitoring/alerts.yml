@@ -1,0 +1,23 @@
+groups:
+  - name: webapp-alerts
+    rules:
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 1m
+        annotations:
+          summary: "Node Exporter unreachable on {{ $labels.instance }}"
+      - alert: HighCPUUsage
+        expr: 100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{job="node",mode="idle"}[1m]))) > 80
+        for: 2m
+        annotations:
+          summary: "CPU above 80% on {{ $labels.instance }}"
+      - alert: DatabaseDown
+        expr: probe_success{job="blackbox-tcp"} == 0
+        for: 1m
+        annotations:
+          summary: "TCP connection failed to {{ $labels.instance }}"
+      - alert: HighPageResponseTime
+        expr: probe_duration_seconds{job="blackbox-http"} > 1
+        for: 2m
+        annotations:
+          summary: "Home page response exceeded one second on {{ $labels.instance }}"

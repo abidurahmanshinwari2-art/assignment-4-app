@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!web/
+!web/**
+!RESPONSE_DELAY
+**/__pycache__

@@ -1,0 +1,25 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: web-load
+spec:
+  activeDeadlineSeconds: 420
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: traffic
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - |
+              for i in 1 2 3 4 5 6 7 8; do
+                (while true; do wget -q -T 8 -O /dev/null http://web/ || sleep 1; done) &
+              done
+              wait
+          resources:
+            limits:
+              cpu: 300m
+              memory: 64Mi

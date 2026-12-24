@@ -1,0 +1,52 @@
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="node",instance="worker:9100"}'
+        values: '0x12 1x8'
+      - series: 'probe_success{job="blackbox-tcp",instance="db"}'
+        values: '0x12 1x8'
+      - series: 'probe_duration_seconds{job="blackbox-http",instance="site"}'
+        values: '3x12 1x8'
+      - series: 'node_cpu_seconds_total{job="node",instance="master:9100",mode="idle",cpu="0"}'
+        values: '0+1x12 27+15x7'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: NodeDown
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: NodeDown
+        exp_alerts:
+          - exp_labels: {job: node, instance: "worker:9100"}
+            exp_annotations: {summary: "Node Exporter unreachable on worker:9100"}
+      - eval_time: 1m
+        alertname: DatabaseDown
+        exp_alerts:
+          - exp_labels: {job: blackbox-tcp, instance: db}
+            exp_annotations: {summary: "TCP connection failed to db"}
+      - eval_time: 1m45s
+        alertname: HighPageResponseTime
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: HighPageResponseTime
+        exp_alerts:
+          - exp_labels: {job: blackbox-http, instance: site}
+            exp_annotations: {summary: "Home page response exceeded one second on site"}
+      - eval_time: 2m30s
+        alertname: HighCPUUsage
+        exp_alerts:
+          - exp_labels: {instance: "master:9100"}
+            exp_annotations: {summary: "CPU above 80% on master:9100"}
+      - eval_time: 4m
+        alertname: HighPageResponseTime
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: HighCPUUsage
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: DatabaseDown
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: NodeDown
+        exp_alerts: []

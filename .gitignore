@@ -1,0 +1,15 @@
+/.venv/
+/.cache/
+/.local/
+/rendered/
+/evidence/*
+!/evidence/README.md
+*.pdf
+*.docx
+*.zip
+*.pem
+.env*
+__pycache__/
+.pytest_cache/
+*.pyc
+*.log
